@@ -37,7 +37,7 @@ export const publicServiceFilter = {
 export function moneyCents(amount: number) {
   if (
     !Number.isFinite(amount) ||
-    amount <= 0 ||
+    amount < 0.01 ||
     Math.abs(amount * 100 - Math.round(amount * 100)) > 0.000001 ||
     amount > 999999
   )
