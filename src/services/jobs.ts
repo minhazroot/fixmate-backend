@@ -1,3 +1,4 @@
+import {MongoServerError} from 'mongodb';
 import {services,bookings} from '../config/db.js';
 import {publicServiceFilter,canTransition,activeStatuses,type Actor,type Status} from '../models/domain.js';
 import {HttpError,id,parse} from '../utils/http.js';
@@ -5,7 +6,7 @@ import {bookingBody,statusBody,reviewBody} from '../validators/schemas.js';
 export async function create(actor:Actor,body:unknown){
  const data=parse(bookingBody,body);const s=await services.findOne({_id:id(data.serviceId),...publicServiceFilter});if(!s)throw new HttpError(404,'Service unavailable');
  const doc={...data,serviceTitle:s.title,serviceImage:s.image,category:s.category,basePrice:s.basePrice,technicianName:s.technicianName,technicianEmail:s.technicianEmail,customerName:actor.name,customerEmail:actor.email,status:'requested',finalAmount:s.basePrice,paymentStatus:'unpaid',active:true,createdAt:new Date(),statusHistory:[{status:'requested',changedAt:new Date()}]};
- const result=await bookings.insertOne(doc);return {...doc,_id:result.insertedId};
+ try{const result=await bookings.insertOne(doc);return {...doc,_id:result.insertedId}}catch(e){if(e instanceof MongoServerError&&e.code===11000)throw new HttpError(409,"You already have an active request for this service");throw e}
 }
 export const mine=(actor:Actor)=>bookings.find({customerEmail:actor.email}).sort({createdAt:-1}).toArray();
 export const technician=(actor:Actor)=>bookings.find({technicianEmail:actor.email}).sort({createdAt:-1}).toArray();
