@@ -12,8 +12,13 @@ export async function connectDB(){
  db.collection('session').createIndex({token:1},{unique:true}),
  services.createIndex({approvalStatus:1,isAvailable:1,category:1,createdAt:-1}),
  services.createIndex({technicianEmail:1}),
+ services.createIndex({approvalStatus:1,isAvailable:1,basePrice:1,_id:1}),
+ services.createIndex({approvalStatus:1,isAvailable:1,createdAt:-1,_id:-1}),
  bookings.createIndex({customerEmail:1,serviceId:1},{unique:true,partialFilterExpression:{active:true}}),
  bookings.createIndex({technicianEmail:1,status:1}),bookings.createIndex({customerEmail:1,createdAt:-1}),
+ bookings.createIndex({serviceId:1,paymentStatus:1,rating:1}),
+ payments.createIndex({customerEmail:1,paidAt:-1}),
+ payments.createIndex({paidAt:-1}),
  payments.createIndex({bookingId:1},{unique:true}),payments.createIndex({stripeSessionId:1},{unique:true}),
  payments.createIndex({transactionId:1},{unique:true})
  ]);
