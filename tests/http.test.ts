@@ -6,6 +6,7 @@ test('HTTP routing, missing JWT, validation and no configured Stripe',async()=>{
  try{
  assert.equal((await fetch(url+'/api/health')).status,200);
  assert.equal((await fetch(url+'/missing')).status,404);
+ assert.equal((await fetch(url+'/api/bookings',{method:'POST',headers:{'Content-Type':'application/json'},body:'{bad'})).status,400);
  for(const path of ['/api/bookings/my','/api/admin/users','/api/services/my','/api/users/me'])assert.equal((await fetch(url+path)).status,401);
  assert.equal((await fetch(url+'/api/bookings/my',{headers:{Authorization:'Bearer invalid'}})).status,401);
  assert.equal((await fetch(url+'/api/services?category=bogus')).status,400);
