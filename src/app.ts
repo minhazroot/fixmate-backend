@@ -11,6 +11,7 @@ import {webhook} from './controllers/api.js';
 import {notFound,errors} from './utils/http.js';
 export const app=express();
 app.disable('x-powered-by');
+if(env.TRUST_PROXY_HOPS>0)app.set('trust proxy',env.TRUST_PROXY_HOPS);
 app.use(helmet());
 app.use(cors({origin:env.CLIENT_ORIGIN,credentials:true,methods:['GET','POST','PATCH','DELETE','OPTIONS'],allowedHeaders:['Content-Type','Authorization']}));
 app.post('/api/payments/webhook',express.raw({type:'application/json',limit:'256kb'}),webhook);
