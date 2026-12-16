@@ -10,7 +10,10 @@ export async function browse(query:unknown){
  if(q.category)filter.category=q.category;if(q.serviceMode)filter.serviceMode=q.serviceMode;
  const sort:Record<string,1|-1>=q.sort==='price-low'?{basePrice:1,_id:1}:q.sort==='price-high'?{basePrice:-1,_id:1}:{createdAt:-1,_id:-1};
  const [data,total]=await Promise.all([services.find(filter).sort(sort).skip((q.page-1)*q.limit).limit(q.limit).toArray(),services.countDocuments(filter)]);
- return {data,total,page:q.page,limit:q.limit,totalPages:Math.ceil(total/q.limit)};
+ const ids=data.map(s=>String(s._id));
+ const stats=ids.length?await bookings.aggregate<{_id:string;averageRating:number;reviewCount:number}>([{$match:{serviceId:{$in:ids},paymentStatus:'paid',rating:{$exists:true}}},{$group:{_id:'$serviceId',averageRating:{$avg:'$rating'},reviewCount:{$sum:1}}}]).toArray():[];
+ const byId=new Map(stats.map(r=>[r._id,r]));
+ return {data:data.map(s=>({...s,averageRating:byId.get(String(s._id))?.averageRating??null,reviewCount:byId.get(String(s._id))?.reviewCount??0})),total,page:q.page,limit:q.limit,totalPages:Math.ceil(total/q.limit)};
 }
 export async function detail(serviceId:string){
  const s=await services.findOne({_id:id(serviceId),...publicServiceFilter});if(!s)throw new HttpError(404,'Service not found');
