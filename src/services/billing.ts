@@ -2,6 +2,7 @@ import Stripe from 'stripe';
 import {client,bookings,payments} from '../config/db.js';
 import {env} from '../config/env.js';
 import {HttpError,id} from '../utils/http.js';
+import {paidSessionFacts,verifyBookingPayment} from './payment-checks.js';
 import {moneyCents,type Actor} from '../models/domain.js';
 const stripe=env.STRIPE_SECRET_KEY?new Stripe(env.STRIPE_SECRET_KEY):null;
 function configured(){if(!stripe)throw new HttpError(503,'Stripe test mode is not configured');return stripe}
@@ -20,12 +21,10 @@ export async function checkout(actor:Actor,bookingId:string){
  return {url:session.url,sessionId:session.id};
 }
 export async function finalize(s:Stripe.Checkout.Session,owner?:string){
- if(s.livemode||s.mode!=='payment'||s.payment_status!=='paid'||s.currency!=='usd'||!s.metadata?.bookingId||!s.metadata.customerEmail)throw new HttpError(409,'Payment not verified');
- const bookingId=s.metadata.bookingId;const customerEmail=s.metadata.customerEmail;if(owner&&owner!==customerEmail)throw new HttpError(403,'Payment does not belong to you');
- const transactionId=typeof s.payment_intent==='string'?s.payment_intent:s.payment_intent?.id;if(!transactionId)throw new HttpError(409,'Missing payment intent');
+ const {bookingId,customerEmail,transactionId}=paidSessionFacts(s,owner);
  const tx=client.startSession();try{return await tx.withTransaction(async()=>{
- const b=await bookings.findOne({_id:id(bookingId),customerEmail,status:'completed'},{session:tx});if(!b||s.amount_total!==moneyCents(b.finalAmount))throw new HttpError(409,'Booking or amount does not match');
- const previous=await payments.findOne({bookingId},{session:tx});if(previous){if(previous.stripeSessionId!==s.id)throw new HttpError(409,'A different payment already exists for this booking');return previous}
+ const b=await bookings.findOne({_id:id(bookingId),customerEmail,status:'completed'},{session:tx});if(!b)throw new HttpError(409,'Booking does not match');verifyBookingPayment(s,b);
+ const previous=await payments.findOne({bookingId},{session:tx});if(previous){if(previous.stripeSessionId!==s.id||previous.transactionId!==transactionId)throw new HttpError(409,'A different payment already exists for this booking');return previous}
  if(b.paymentStatus!=='unpaid')throw new HttpError(409,'Booking already paid');
  const doc={bookingId,serviceTitle:b.serviceTitle,customerName:b.customerName,customerEmail:b.customerEmail,technicianName:b.technicianName,technicianEmail:b.technicianEmail,amount:b.finalAmount,currency:'usd',transactionId,stripeSessionId:s.id,paymentStatus:'paid',paidAt:new Date()};
  const result=await payments.insertOne(doc,{session:tx});const update=await bookings.updateOne({_id:b._id,paymentStatus:'unpaid',status:'completed'},{$set:{paymentStatus:'paid'},$push:{statusHistory:{status:'paid',changedAt:new Date()}}},{session:tx});if(update.modifiedCount!==1)throw new HttpError(409,'Payment state changed');
